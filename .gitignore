@@ -4,3 +4,6 @@ dist
 *.local
 .DS_Store
 shared/*.js
+server/data/
+server/logs/
+*.log

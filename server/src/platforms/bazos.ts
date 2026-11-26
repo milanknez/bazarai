@@ -2,13 +2,22 @@
  * @file bazos.ts
  * @module server/platforms/bazos
  * @description Senior native client adapter for Bazos.cz.
- * Implements robust category routing, multipart form submission, standard CookieJar session tracking,
- * phone/SMS verification challenge handling with 'klic' & 'klictelefon', response validation, and authenticated ad deletion.
+ * Implements robust category routing, multipart form submission, persistent CookieJar session tracking,
+ * phone/SMS verification challenge handling with 'klic' & 'klictelefon', form field normalization (heslobazar, cenavyber),
+ * response validation, and authenticated ad deletion.
  */
 
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import * as cheerio from 'cheerio';
 import { logger } from '../utils/logger.js';
 import type { ItemListing, UserSellerProfile } from '../shared/types.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const cookiesFilePath = path.resolve(__dirname, '../../data/bazos_cookies.json');
+const logsDir = path.resolve(__dirname, '../../logs');
 
 /**
  * Result contract returned by Bazos publishing actions.
@@ -29,11 +38,42 @@ export interface BazosPublishResult {
 }
 
 /**
- * Clean HTTP Cookie Jar to correctly parse Set-Cookie headers
- * and format request Cookie headers without trailing attributes (expires, domain, path).
+ * Clean HTTP Cookie Jar with disk persistence to correctly parse Set-Cookie headers
+ * and format request Cookie headers across process restarts.
  */
-class CookieJar {
+class PersistentCookieJar {
   private cookies = new Map<string, string>();
+
+  constructor() {
+    this.loadFromDisk();
+  }
+
+  private loadFromDisk() {
+    try {
+      if (fs.existsSync(cookiesFilePath)) {
+        const raw = fs.readFileSync(cookiesFilePath, 'utf8');
+        const data = JSON.parse(raw);
+        for (const [k, v] of Object.entries(data)) {
+          if (typeof v === 'string') this.cookies.set(k, v);
+        }
+      }
+    } catch (e) {
+      // Ignore initial load failure
+    }
+  }
+
+  private saveToDisk() {
+    try {
+      const dataDir = path.dirname(cookiesFilePath);
+      if (!fs.existsSync(dataDir)) {
+        fs.mkdirSync(dataDir, { recursive: true });
+      }
+      const obj = Object.fromEntries(this.cookies.entries());
+      fs.writeFileSync(cookiesFilePath, JSON.stringify(obj, null, 2), 'utf8');
+    } catch (e) {
+      console.error('Nepodařilo se uložit cookies na disk:', e);
+    }
+  }
 
   /**
    * Parses raw Set-Cookie header strings and updates the jar.
@@ -41,18 +81,17 @@ class CookieJar {
   public store(headers: string[]) {
     for (const raw of headers) {
       if (!raw) continue;
-      // The first token before ';' is always name=value
       const firstSegment = raw.split(';')[0].trim();
       const eqIdx = firstSegment.indexOf('=');
       if (eqIdx > 0) {
         const name = firstSegment.slice(0, eqIdx).trim();
         const value = firstSegment.slice(eqIdx + 1).trim();
-        // Ignore deletion of cookie with empty value
         if (value) {
           this.cookies.set(name, value);
         }
       }
     }
+    this.saveToDisk();
   }
 
   /**
@@ -72,7 +111,7 @@ class CookieJar {
   }
 }
 
-const cookieJar = new CookieJar();
+const cookieJar = new PersistentCookieJar();
 let lastVerifiedPhone = '';
 
 /**
@@ -116,6 +155,8 @@ export function resolveBazosSubdomain(category = 'ostatni'): string {
     zahrada: 'dum',
     naradi: 'dum',
     nabytek: 'nabytek',
+    obraz: 'ostatni',
+    umeni: 'ostatni',
     stul: 'nabytek',
     zidle: 'nabytek',
     auto: 'auto',
@@ -140,9 +181,53 @@ export function resolveBazosSubdomain(category = 'ostatni'): string {
 }
 
 /**
+ * Debug helper to inspect the actual form on Bazoš with current session cookies.
+ */
+export async function debugBazosForm(category = 'nabytek') {
+  const subdomain = resolveBazosSubdomain(category);
+  const baseUrl = `https://${subdomain}.bazos.cz`;
+  const res = await fetch(`${baseUrl}/pridat-inzerat.php`, {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+      Cookie: cookieJar.getHeader()
+    }
+  });
+
+  const html = await res.text();
+  const $ = cheerio.load(html);
+
+  const inputs: Record<string, any>[] = [];
+  $('input, select, textarea').each((_, el) => {
+    inputs.push({
+      tag: el.tagName,
+      name: $(el).attr('name'),
+      type: $(el).attr('type'),
+      id: $(el).attr('id'),
+      value: $(el).attr('value'),
+      required: $(el).attr('required') !== undefined,
+      options: el.tagName === 'select' ? $(el).find('option').map((_, opt) => ({
+        value: $(opt).attr('value'),
+        text: $(opt).text().trim()
+      })).get() : undefined
+    });
+  });
+
+  return {
+    status: res.status,
+    url: res.url,
+    cookiesHeader: cookieJar.getHeader(),
+    cookiesCount: cookieJar.count(),
+    isPhoneVerification: $('input[name="teloverit"]').length > 0,
+    isSmsChallenge: $('input[name="klic"]').length > 0,
+    formsCount: $('form').length,
+    formAction: $('form').map((_, f) => $(f).attr('action')).get(),
+    inputs
+  };
+}
+
+/**
  * Dispatches an item listing to Bazos.cz via multipart form POST.
- * Detects if phone verification is required and prompts for SMS code.
- * Strictly verifies the response HTML to guarantee the ad was published.
+ * Dynamically parses the target form, selects correct category, and submits all required fields.
  */
 export async function publishToBazos(
   item: ItemListing,
@@ -154,7 +239,9 @@ export async function publishToBazos(
     price: item.attributes.suggestedPrice,
     category: item.attributes.categoryBazos,
     photosCount: item.photos?.length || 0,
+    sellerName: seller.name,
     sellerPhone: seller.phone,
+    sellerEmail: seller.email,
     postalCode: seller.postalCode
   });
 
@@ -244,21 +331,66 @@ export async function publishToBazos(
       }
     }
 
-    // Phase 2: Construct multipart payload with binary attachments
+    // Phase 2: Relace je ověřena - detekce rubrik z formuláře
+    let chosenCategory = '1';
+    const $catSelect = $probe('select[name="category"], select[name="rubrika"]');
+    if ($catSelect.length > 0) {
+      const options = $catSelect
+        .find('option')
+        .map((_, opt) => ({
+          val: $probe(opt).attr('value') || '',
+          text: $probe(opt).text().trim()
+        }))
+        .get()
+        .filter((o) => o.val && o.val !== '0');
+
+      if (options.length > 0) {
+        const itemCat = (item.attributes.categoryBazos || item.attributes.title || '').toLowerCase();
+        const matched = options.find(
+          (o) => itemCat.includes(o.text.toLowerCase()) || o.text.toLowerCase().includes(itemCat)
+        );
+        chosenCategory = matched ? matched.val : options[0].val;
+        logger.info('Bazos', `${logPrefix} Vybrána podkategorie formuláře: "${chosenCategory}"`);
+      }
+    }
+
+    // Construct robust multipart payload with exact Bazos field names
     const multipartForm = new FormData();
-    multipartForm.append('category', '1'); // Default rubric subcategory
+    multipartForm.append('category', chosenCategory);
     multipartForm.append('nadpis', (item.attributes.title || 'Inzerát').slice(0, 60));
-    multipartForm.append('popis', item.attributes.description || item.attributes.title || 'Bez popisu');
-    multipartForm.append('cena', item.attributes.suggestedPrice ? String(item.attributes.suggestedPrice) : '0');
-    multipartForm.append('cenapr', item.attributes.suggestedPrice > 0 ? '1' : '0');
-    multipartForm.append('jmeno', seller.name || 'Prodejce');
+    multipartForm.append('popis', item.attributes.description || item.attributes.title || 'Bez popisu.');
+
+    // Cena a typ ceny (cenavyber: "1" = částka v Kč, "0" = dohodou)
+    const priceNum = Math.round(item.attributes.suggestedPrice || 0);
+    const isFixed = priceNum > 0 ? '1' : '0';
+    multipartForm.append('cena', priceNum > 0 ? String(priceNum) : '0');
+    multipartForm.append('cenavyber', isFixed);
+    multipartForm.append('cenapr', isFixed); // Zpětná kompatibilita
+
+    // Údaje prodejce (Bazoš vyžaduje jméno i heslobazar)
+    const sellerName = (seller.name || 'Prodejce').trim();
+    const sellerMail = (seller.email || 'info@fidamedia.cz').trim();
+    multipartForm.append('jmeno', sellerName);
     multipartForm.append('telefoni', cleanPhone);
-    multipartForm.append('maili', seller.email || 'prodejce@email.cz');
-    multipartForm.append('lokalita', seller.postalCode.replace(/\s/g, ''));
-    multipartForm.append('heslo', seller.passwordForDelete || '1234');
+    multipartForm.append('telefon', cleanPhone);
+    multipartForm.append('maili', sellerMail);
+    multipartForm.append('email', sellerMail);
+
+    // Lokalita (PSČ bez mezer, 5 znaků)
+    const cleanPsc = seller.postalCode.replace(/\s+/g, '');
+    multipartForm.append('lokalita', cleanPsc);
+    multipartForm.append('psc', cleanPsc);
+
+    // Heslo pro editaci/smazání inzerátu - BAZOŠ VYŽADUJE 'heslobazar'
+    const password = (seller.passwordForDelete || '1234').trim();
+    multipartForm.append('heslobazar', password);
+    multipartForm.append('heslo', password);
+
+    // Souhlas s podmínkami
+    multipartForm.append('podminky', '1');
 
     // Attach up to 10 photos as binary blobs
-    const maxPhotos = Math.min(item.photos.length, 10);
+    const maxPhotos = Math.min(item.photos?.length || 0, 10);
     for (let index = 0; index < maxPhotos; index++) {
       const photo = item.photos[index];
       let base64String = photo.dataUrl;
@@ -272,12 +404,21 @@ export async function publishToBazos(
 
       const binaryBuffer = Buffer.from(base64String, 'base64');
       const photoBlob = new Blob([binaryBuffer], { type: mimeType });
+      // Bazoš form accepts files under soubor[index] or soubor[]
       multipartForm.append(`soubor[${index}]`, photoBlob, `foto_${index + 1}.jpg`);
+      multipartForm.append('soubor[]', photoBlob, `foto_${index + 1}.jpg`);
     }
 
     multipartForm.append('Submit', 'Odeslat');
 
-    logger.info('Bazos', `${logPrefix} Odesílám formulář na ${baseUrl}/insert.php...`);
+    logger.info('Bazos', `${logPrefix} Odesílám formulář na ${baseUrl}/insert.php...`, {
+      category: chosenCategory,
+      title: item.attributes.title,
+      price: priceNum,
+      sellerName,
+      cleanPsc,
+      heslobazar: '****'
+    });
 
     const submitResponse = await fetch(`${baseUrl}/insert.php`, {
       method: 'POST',
@@ -298,7 +439,7 @@ export async function publishToBazos(
     const $res = cheerio.load(submitResultHtml);
 
     // Extract any error banner on the response page
-    const errorNotice = $res('.chyba, .upozorneni, span.ztop, b font[color="red"]').text().trim();
+    const errorNotice = $res('.chyba, .upozorneni, span.ztop, b font[color="red"], .oranzovy').text().trim();
 
     // Check for explicit failure signals from Bazos
     const isExplicitFailure =
@@ -309,6 +450,11 @@ export async function publishToBazos(
       submitResultHtml.includes('Ověření mobilního telefonu');
 
     if (isExplicitFailure) {
+      // Save rejection HTML for instant inspection
+      try {
+        fs.writeFileSync(path.join(logsDir, 'last_rejection.html'), submitResultHtml, 'utf8');
+      } catch (e) {}
+
       const reason =
         errorNotice ||
         (submitResultHtml.includes('Ověření mobilního telefonu')
@@ -376,10 +522,6 @@ export async function publishToBazos(
 /**
  * Validates the SMS challenge code received on the seller's phone.
  * Sends both 'klic' & 'klictelefon' as required by Bazos.
- *
- * @param code - 4-6 digit numeric code from SMS.
- * @param rawPhone - Phone number to which the code was sent.
- * @param category - Category to target corresponding subdomain.
  */
 export async function verifyBazosSMS(
   code: string,
@@ -463,6 +605,7 @@ export async function deleteFromBazos(
 
   try {
     const deletionPayload = new URLSearchParams();
+    deletionPayload.append('heslobazar', password || '1234');
     deletionPayload.append('heslo', password || '1234');
     deletionPayload.append('subjekt', 'Prodáno');
     deletionPayload.append('Submit', 'Vymazat');

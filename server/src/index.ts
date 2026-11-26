@@ -5,7 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { analyzeItemWithGemini } from './ai/gemini.js';
 import { analyzeItemWithOllama } from './ai/ollama.js';
-import { publishToBazos, verifyBazosSMS, deleteFromBazos } from './platforms/bazos.js';
+import { publishToBazos, verifyBazosSMS, deleteFromBazos, debugBazosForm } from './platforms/bazos.js';
 import { publishToAukro, deleteFromAukro } from './platforms/aukro.js';
 import { logger } from './utils/logger.js';
 import type { ItemListing, UserSellerProfile, AIProviderConfig } from './shared/types.js';
@@ -106,6 +106,17 @@ app.post('/api/bazos/publish', async (req, res) => {
       success: false,
       message: error.message || 'Chyba serveru při publikování na Bazoš.'
     });
+  }
+});
+
+// Bazoš: Debug aktuálního formuláře
+app.get('/api/bazos/debug-form', async (req, res) => {
+  try {
+    const category = (req.query.category as string) || 'nabytek';
+    const result = await debugBazosForm(category);
+    res.json(result);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
   }
 });
 

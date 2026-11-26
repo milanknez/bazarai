@@ -141,9 +141,9 @@ export default function App() {
   // Publikace na Bazoš
   const handlePublishBazos = async (item: ItemListing) => {
     const seller = await getSellerProfile();
-    if (!seller.phone || !seller.postalCode) {
+    if (!seller.name || !seller.phone || !seller.postalCode) {
       setIsSettingsOpen(true);
-      alert('Před odesláním na Bazoš musíte mít v Nastavení vyplněný telefon a PSČ.');
+      showNotification('error', 'Před odesláním na Bazoš vyplňte v Nastavení Jméno, Telefon a PSČ.');
       return;
     }
 
