@@ -10,23 +10,34 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg'],
+      includeAssets: ['favicon.svg', 'favicon.ico', 'favicon.png', 'apple-touch-icon.png'],
       manifest: {
-        name: 'BazarAI - Chytrý inzertní asistent',
+        name: 'BazarAI — Chytrý inzertní asistent',
         short_name: 'BazarAI',
-        description: 'Hromadné focení a zadávání inzerátů na Bazoš, Aukro a další portály s AI',
-        theme_color: '#2563eb',
-        background_color: '#ffffff',
+        description: 'Hromadné focení a rychlé zadávání inzerátů na Bazoš, Aukro a FB s AI',
+        theme_color: '#0f172a',
+        background_color: '#0f172a',
         display: 'standalone',
+        orientation: 'portrait-primary',
+        start_url: '/',
+        scope: '/',
+        categories: ['business', 'shopping', 'utilities'],
         icons: [
           {
-            src: 'pwa-192x192.png',
+            src: '/pwa-192x192.png',
             sizes: '192x192',
-            type: 'image/png'
+            type: 'image/png',
+            purpose: 'any maskable'
           },
           {
-            src: 'pwa-512x512.png',
+            src: '/pwa-512x512.png',
             sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any maskable'
+          },
+          {
+            src: '/apple-touch-icon.png',
+            sizes: '180x180',
             type: 'image/png'
           }
         ]
@@ -39,7 +50,7 @@ export default defineConfig({
     }
   },
   server: {
-    host: true, // allow access from mobile phone on the same Wi-Fi
+    host: true,
     port: 5180,
     proxy: {
       '/api': {

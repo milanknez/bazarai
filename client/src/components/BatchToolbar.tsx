@@ -26,48 +26,66 @@ export const BatchToolbar: React.FC<BatchToolbarProps> = ({
   isBatchAnalyzing,
 }) => {
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 shadow-xs flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-      {/* Filters */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 text-xs">
+    <div className="bg-slate-900/70 border border-slate-800/80 rounded-2xl p-2.5 sm:p-3 shadow-md backdrop-blur-md flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+      {/* Filter Tabs */}
+      <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0 text-xs">
         <button
           onClick={() => onFilterChange('all')}
-          className={`px-3 py-1.5 rounded-lg font-medium transition shrink-0 ${
+          className={`px-3 py-1.5 rounded-xl font-semibold transition-all cursor-pointer shrink-0 ${
             currentFilter === 'all'
-              ? 'bg-slate-900 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'text-slate-400 hover:text-white hover:bg-slate-800/60'
           }`}
         >
           Všechny
         </button>
+
         <button
           onClick={() => onFilterChange('draft')}
-          className={`px-3 py-1.5 rounded-lg font-medium transition shrink-0 flex items-center gap-1 ${
+          className={`px-3 py-1.5 rounded-xl font-semibold transition-all cursor-pointer shrink-0 flex items-center gap-1.5 ${
             currentFilter === 'draft'
-              ? 'bg-amber-600 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
+              ? 'bg-amber-600 text-white shadow-sm'
+              : 'text-slate-400 hover:text-amber-400 hover:bg-slate-800/60'
           }`}
         >
-          K analýze ({draftCount})
+          <span>K analýze</span>
+          {draftCount > 0 && (
+            <span className="bg-amber-400/20 text-amber-300 px-1.5 py-0.2 rounded-md text-[10px]">
+              {draftCount}
+            </span>
+          )}
         </button>
+
         <button
           onClick={() => onFilterChange('analyzed')}
-          className={`px-3 py-1.5 rounded-lg font-medium transition shrink-0 flex items-center gap-1 ${
+          className={`px-3 py-1.5 rounded-xl font-semibold transition-all cursor-pointer shrink-0 flex items-center gap-1.5 ${
             currentFilter === 'analyzed'
-              ? 'bg-emerald-600 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-slate-400 hover:text-emerald-400 hover:bg-slate-800/60'
           }`}
         >
-          Připraveno ({readyCount})
+          <span>Připraveno</span>
+          {readyCount > 0 && (
+            <span className="bg-emerald-400/20 text-emerald-300 px-1.5 py-0.2 rounded-md text-[10px]">
+              {readyCount}
+            </span>
+          )}
         </button>
+
         <button
           onClick={() => onFilterChange('published')}
-          className={`px-3 py-1.5 rounded-lg font-medium transition shrink-0 flex items-center gap-1 ${
+          className={`px-3 py-1.5 rounded-xl font-semibold transition-all cursor-pointer shrink-0 flex items-center gap-1.5 ${
             currentFilter === 'published'
-              ? 'bg-purple-600 text-white'
-              : 'text-slate-600 hover:bg-slate-100'
+              ? 'bg-sky-600 text-white shadow-sm'
+              : 'text-slate-400 hover:text-sky-400 hover:bg-slate-800/60'
           }`}
         >
-          Aktivní na webech ({publishedCount})
+          <span>Aktivní na webech</span>
+          {publishedCount > 0 && (
+            <span className="bg-sky-400/20 text-sky-300 px-1.5 py-0.2 rounded-md text-[10px]">
+              {publishedCount}
+            </span>
+          )}
         </button>
       </div>
 
@@ -77,19 +95,17 @@ export const BatchToolbar: React.FC<BatchToolbarProps> = ({
           <button
             onClick={onAnalyzeAllDrafts}
             disabled={isBatchAnalyzing}
-            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-linear-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-medium text-xs px-3.5 py-2 rounded-xl transition shadow-xs disabled:opacity-50 active:scale-95"
+            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-linear-to-r from-indigo-600 via-indigo-500 to-sky-500 hover:from-indigo-500 hover:to-sky-400 text-white font-semibold text-xs px-3.5 py-2 rounded-xl transition-all shadow-md shadow-indigo-600/20 disabled:opacity-50 active:scale-95 cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>
-              {isBatchAnalyzing ? 'Analyzuji...' : `Hromadná AI analýza (${draftCount})`}
-            </span>
+            <span>{isBatchAnalyzing ? 'Analyzuji...' : `Hromadná AI analýza (${draftCount})`}</span>
           </button>
         )}
 
         {readyCount > 0 && (
           <button
             onClick={onPublishAllReady}
-            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs px-3.5 py-2 rounded-xl transition shadow-xs active:scale-95"
+            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs px-3.5 py-2 rounded-xl transition-all shadow-md shadow-emerald-600/20 active:scale-95 cursor-pointer"
           >
             <Send className="w-3.5 h-3.5" />
             <span>Odeslat na Bazoš ({readyCount})</span>
@@ -99,7 +115,7 @@ export const BatchToolbar: React.FC<BatchToolbarProps> = ({
         {publishedCount > 0 && currentFilter === 'published' && (
           <button
             onClick={onDeleteAllPublished}
-            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 font-medium text-xs px-3.5 py-2 rounded-xl transition shadow-xs active:scale-95"
+            className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 font-semibold text-xs px-3.5 py-2 rounded-xl transition-all active:scale-95 cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>Hromadně stáhnout z Bazoše</span>

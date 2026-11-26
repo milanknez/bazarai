@@ -34,24 +34,24 @@ export const SMSVerificationModal: React.FC<SMSVerificationModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden p-6 space-y-4">
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+      <div className="bg-slate-900 border border-slate-800/80 w-full max-w-md rounded-2xl shadow-2xl shadow-black/60 overflow-hidden p-6 space-y-5">
         <div className="flex items-center justify-between">
-          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center">
             <ShieldCheck className="w-6 h-6" />
           </div>
           <button
             onClick={onClose}
-            className="p-1 text-slate-400 hover:text-slate-600 rounded-lg"
+            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <div>
-          <h3 className="text-lg font-bold text-slate-900">Bazoš vyžaduje ověření telefonu</h3>
-          <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-            Bazoš odeslal jednorázový SMS kód na vaše číslo <strong className="text-slate-800">{phone}</strong>. Zadejte jej pro autorizaci inzerátu:
+          <h3 className="text-lg font-bold text-white">Bazoš vyžaduje ověření telefonu</h3>
+          <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+            Bazoš odeslal jednorázový SMS autorizační kód na číslo <strong className="text-white font-mono">{phone}</strong>. Zadejte jej pro dokončení publikace inzerátu:
           </p>
         </div>
 
@@ -63,23 +63,23 @@ export const SMSVerificationModal: React.FC<SMSVerificationModalProps> = ({
               required
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              placeholder="Zadejte SMS kód..."
-              className="w-full text-center tracking-widest text-lg font-mono p-3 rounded-xl border border-slate-200 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+              placeholder="000 000"
+              className="w-full text-center tracking-widest text-xl font-mono p-3 rounded-xl bg-slate-950/60 border border-slate-800 text-white placeholder-slate-600 focus:outline-hidden focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
             />
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex gap-2.5">
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 py-2.5 text-sm text-slate-600 hover:bg-slate-50 rounded-xl font-medium"
+              className="flex-1 py-2.5 text-xs text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl font-medium transition"
             >
               Zrušit
             </button>
             <button
               type="submit"
               disabled={loading || !code.trim()}
-              className="flex-1 flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-medium py-2.5 rounded-xl shadow-xs active:scale-95 transition"
+              className="flex-1 flex items-center justify-center gap-1.5 bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 disabled:opacity-50 text-white text-xs font-semibold py-2.5 rounded-xl shadow-lg shadow-indigo-600/30 active:scale-95 transition"
             >
               <Check className="w-4 h-4" />
               <span>{loading ? 'Ověřuji...' : 'Potvrdit kód'}</span>
