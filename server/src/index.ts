@@ -7,6 +7,7 @@ import { analyzeItemWithGemini } from './ai/gemini.js';
 import { analyzeItemWithOllama } from './ai/ollama.js';
 import { publishToBazos, verifyBazosSMS, deleteFromBazos } from './platforms/bazos.js';
 import { publishToAukro, deleteFromAukro } from './platforms/aukro.js';
+import { logger } from './utils/logger.js';
 import type { ItemListing, UserSellerProfile, AIProviderConfig } from './shared/types.js';
 
 dotenv.config();
@@ -32,6 +33,17 @@ app.get('/api/health', (req, res) => {
     timestamp: Date.now(),
     service: 'BazarAI Backend'
   });
+});
+
+// Systémové logy pro diagnostiku v UI
+app.get('/api/logs', (req, res) => {
+  const limit = parseInt(req.query.limit as string) || 150;
+  res.json({ logs: logger.getLogs(limit) });
+});
+
+app.delete('/api/logs', (req, res) => {
+  logger.clearLogs();
+  res.json({ success: true, message: 'Systémový log byl vymazán.' });
 });
 
 // Endpoint pro AI analýzu fotografií
@@ -100,11 +112,15 @@ app.post('/api/bazos/publish', async (req, res) => {
 // Bazoš: Ověření SMS kódu
 app.post('/api/bazos/verify-sms', async (req, res) => {
   try {
-    const { code, category } = req.body as { code: string; category?: string };
+    const { code, phone, category } = req.body as {
+      code: string;
+      phone?: string;
+      category?: string;
+    };
     if (!code) {
       return res.status(400).json({ error: 'Chybí SMS kód.' });
     }
-    const result = await verifyBazosSMS(code, category);
+    const result = await verifyBazosSMS(code, phone, category);
     res.json(result);
   } catch (error: any) {
     res.status(500).json({ success: false, message: error.message });

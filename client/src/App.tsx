@@ -6,6 +6,7 @@ import { ItemCard } from './components/ItemCard';
 import { CameraCapture } from './components/CameraCapture';
 import { ItemDetailModal } from './components/ItemDetailModal';
 import { SettingsModal } from './components/SettingsModal';
+import { LogsModal } from './components/LogsModal';
 import { BatchToolbar } from './components/BatchToolbar';
 import { SMSVerificationModal } from './components/SMSVerificationModal';
 import { Camera, AlertCircle, CheckCircle } from 'lucide-react';
@@ -14,6 +15,7 @@ import type { ItemListing, ItemStatus } from '@shared/types';
 export default function App() {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isLogsOpen, setIsLogsOpen] = useState(false);
   const [isCaptureOpen, setIsCaptureOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ItemListing | null>(null);
   const [filter, setFilter] = useState<'all' | ItemStatus>('all');
@@ -195,6 +197,7 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           code,
+          phone: smsModal.phone,
           category: smsModal.pendingItem?.attributes.categoryBazos,
         }),
       });
@@ -205,8 +208,10 @@ export default function App() {
       }
 
       showNotification('success', 'Telefon ověřen! Pokračuji v odesílání inzerátu...');
-      if (smsModal.pendingItem) {
-        await handlePublishBazos(smsModal.pendingItem);
+      const itemToPublish = smsModal.pendingItem;
+      setSmsModal({ isOpen: false, phone: '', pendingItem: undefined });
+      if (itemToPublish) {
+        await handlePublishBazos(itemToPublish);
       }
     } catch (err: any) {
       showNotification('error', `Chyba při ověření SMS: ${err.message}`);
@@ -318,9 +323,10 @@ export default function App() {
   const publishedCount = items.filter((i) => i.platforms.bazos.published || i.platforms.aukro.published).length;
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
       <Navbar
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenLogs={() => setIsLogsOpen(true)}
         onOpenNewItem={() => setIsCaptureOpen(true)}
         isOnline={isOnline}
         itemCount={items.length}
@@ -437,6 +443,11 @@ export default function App() {
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
+      />
+
+      <LogsModal
+        isOpen={isLogsOpen}
+        onClose={() => setIsLogsOpen(false)}
       />
 
       <SMSVerificationModal

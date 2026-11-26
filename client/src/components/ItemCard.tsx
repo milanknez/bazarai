@@ -181,13 +181,25 @@ export const ItemCard: React.FC<ItemCardProps> = ({
               <span>{isAnalyzing ? 'Analyzuji...' : 'Analyzovat AI'}</span>
             </button>
           ) : isBazosPublished ? (
-            <button
-              onClick={() => onDeleteFromBazos(item)}
-              className="flex-1 flex items-center justify-center gap-1.5 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 font-semibold text-xs py-2 px-3 rounded-xl transition-all active:scale-95 cursor-pointer"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Smazat z Bazoše</span>
-            </button>
+            <div className="flex-1 flex gap-1.5">
+              <a
+                href={item.platforms.bazos.externalUrl || 'https://bazos.cz'}
+                target="_blank"
+                rel="noreferrer"
+                className="flex-1 flex items-center justify-center gap-1.5 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-semibold text-xs py-2 px-2.5 rounded-xl transition-all cursor-pointer"
+                title={item.platforms.bazos.externalUrl}
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Otevřít na Bazoši ↗</span>
+              </a>
+              <button
+                onClick={() => onDeleteFromBazos(item)}
+                className="p-2 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 rounded-xl transition-all active:scale-95 cursor-pointer"
+                title="Smazat inzerát z Bazoše"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            </div>
           ) : (
             <div className="flex-1 flex gap-1.5">
               <button
