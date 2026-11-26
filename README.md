@@ -102,7 +102,7 @@ PORT=3001
 npm run dev
 ```
 
-* **Frontend (PWA):** `http://localhost:5180`
+* **Frontend (PWA):** `http://localhost:5180` (nebo živá doména `https://bazarai.fidamedia.cz`)
 * **Backend API:** `http://localhost:3001`
 * **Mobil v lokální síti:** `http://<VASE_LOKALNI_IP>:5180`
 
